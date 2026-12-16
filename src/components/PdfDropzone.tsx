@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { motion } from "motion/react";
-import { UploadCloud, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
+import { Upload, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 
 interface PdfDropzoneProps {
   onUploadSuccess: () => void;
@@ -42,7 +42,7 @@ export function PdfDropzone({ onUploadSuccess }: PdfDropzoneProps) {
 
       setStatus({
         type: "success",
-        message: `Indexed ${data.chunksIndexed} chunks across ${data.pageCount} pages.`,
+        message: `Indexed ${data.pageCount} pages (${data.chunksIndexed} chunks)`,
       });
       onUploadSuccess();
     } catch (err) {
@@ -56,10 +56,8 @@ export function PdfDropzone({ onUploadSuccess }: PdfDropzoneProps) {
   }
 
   return (
-    <div className="space-y-3">
-      <motion.div
-        whileHover={{ scale: 1.01 }}
-        whileTap={{ scale: 0.99 }}
+    <div className="space-y-2">
+      <div
         onClick={() => !uploading && inputRef.current?.click()}
         onDragOver={(e) => {
           e.preventDefault();
@@ -72,10 +70,10 @@ export function PdfDropzone({ onUploadSuccess }: PdfDropzoneProps) {
           const file = e.dataTransfer.files?.[0];
           if (file) handleFile(file);
         }}
-        className={`group relative cursor-pointer rounded-3xl border border-dashed p-5 text-center transition-all ${
+        className={`group cursor-pointer rounded-xl border border-dashed p-3.5 transition-all ${
           dragging
-            ? "border-indigo-400 bg-indigo-500/10"
-            : "border-zinc-700/80 bg-zinc-900/60 hover:border-indigo-400/60 hover:bg-zinc-900"
+            ? "border-[#1B5E20] bg-[#A5D6A7]/40 dark:border-[#66BB6A] dark:bg-[#1B5E20]/40"
+            : "border-[#66BB6A] bg-white/80 hover:border-[#1B5E20] hover:bg-[#A5D6A7]/25 dark:border-[#1B5E20] dark:bg-[#101E13] dark:hover:border-[#66BB6A] dark:hover:bg-[#162B1B]"
         }`}
       >
         <input
@@ -90,40 +88,47 @@ export function PdfDropzone({ onUploadSuccess }: PdfDropzoneProps) {
           }}
         />
 
-        <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-400 transition-transform group-hover:scale-105">
-          {uploading ? (
-            <Loader2 className="h-5 w-5 animate-spin" />
-          ) : (
-            <UploadCloud className="h-5 w-5" />
-          )}
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1B5E20] text-[#E8F5E9] transition-transform group-hover:scale-105 dark:bg-[#66BB6A] dark:text-[#0A140C]">
+            {uploading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Upload className="h-4 w-4" />
+            )}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-[#102A13] dark:text-[#E8F5E9]">
+              {uploading ? "Indexing document..." : "Upload PDF"}
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#2E6B34] dark:text-[#A5D6A7]">
+              {uploading ? "Generating 768d vectors" : "Drop file or browse · 10 MB max"}
+            </p>
+          </div>
         </div>
+      </div>
 
-        <p className="text-sm font-medium text-zinc-100">
-          {uploading ? "Chunking & Embedding PDF..." : "Drop PDF or click to upload"}
-        </p>
-        <p className="mt-1 text-xs text-zinc-400">
-          Max 10 MB · Generates 768-dim vectors in pgvector
-        </p>
-      </motion.div>
-
-      {status && (
-        <motion.div
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className={`flex items-start gap-2 rounded-2xl border px-3.5 py-2.5 text-xs ${
-            status.type === "success"
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-              : "border-rose-500/30 bg-rose-500/10 text-rose-300"
-          }`}
-        >
-          {status.type === "success" ? (
-            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          ) : (
-            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          )}
-          <span>{status.message}</span>
-        </motion.div>
-      )}
+      <AnimatePresence>
+        {status && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-[11px] font-medium ${
+              status.type === "success"
+                ? "border-[#66BB6A] bg-[#A5D6A7]/35 text-[#1B5E20] dark:border-[#66BB6A]/40 dark:bg-[#1B5E20]/40 dark:text-[#A5D6A7]"
+                : "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+            }`}
+          >
+            {status.type === "success" ? (
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span className="truncate">{status.message}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
