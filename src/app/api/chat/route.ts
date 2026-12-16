@@ -4,6 +4,9 @@ import { generateSingleEmbedding } from "@/lib/embeddings";
 import { generateGroundedAnswer } from "@/lib/llm";
 import { RetrievedChunk } from "@/types/rag";
 
+
+export const maxDuration = 60;
+
 export async function POST(req: NextRequest) {
   try {
     const { question, documentId } = (await req.json()) as {

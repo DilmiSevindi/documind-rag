@@ -9,7 +9,7 @@ import {
   ArrowUpRight,
   BookOpenText,
 } from "lucide-react";
-import { ChatMessage } from "@/types/rag";
+import { ChatMessage, RetrievedChunk } from "@/types/rag";
 import { CitationBadge } from "./CitationBadge";
 
 interface ChatPanelProps {
@@ -82,7 +82,23 @@ export function ChatPanel({
         }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: {
+        error?: string;
+        answer?: string;
+        sources?: RetrievedChunk[];
+      };
+
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error(
+          res.status === 504
+            ? "Request timed out while initializing the embedding model. Please try again."
+            : `Server error (${res.status}): ${rawText.slice(0, 120)}`
+        );
+      }
+
       if (!res.ok) {
         throw new Error(data.error || "Failed to generate answer");
       }
@@ -92,7 +108,7 @@ export function ChatPanel({
         {
           id: crypto.randomUUID(),
           role: "assistant",
-          content: data.answer,
+          content: data.answer ?? "No response returned.",
           sources: data.sources ?? [],
         },
       ]);

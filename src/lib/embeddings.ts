@@ -1,38 +1,44 @@
-import { pipeline, env, FeatureExtractionPipeline } from "@huggingface/transformers";
-
-env.cacheDir = "/tmp/transformers-cache";
-
-const MODEL_ID = "Xenova/bge-base-en-v1.5";
-
-declare global {
-  var embedderPromise: Promise<FeatureExtractionPipeline> | undefined;
-}
-
-function getEmbedder(): Promise<FeatureExtractionPipeline> {
-  if (!global.embedderPromise) {
-    global.embedderPromise = pipeline("feature-extraction", MODEL_ID, {
-      dtype: "q8",
-    });
-  }
-  return global.embedderPromise;
-}
+const GEMINI_EMBED_MODEL = "gemini-embedding-001";
+const GEMINI_BATCH_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_EMBED_MODEL}:batchEmbedContents`;
 
 export async function generateEmbeddings(texts: string[]): Promise<number[][]> {
   if (texts.length === 0) return [];
 
-  const cleanedTexts = texts.map((t) => t.replace(/\s+/g, " ").trim());
-  const embedder = await getEmbedder();
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("Missing GEMINI_API_KEY environment variable");
+  }
 
-  const output = await embedder(cleanedTexts, {
-    pooling: "cls",
-    normalize: true,
+  const requests = texts.map((text) => ({
+    model: `models/${GEMINI_EMBED_MODEL}`,
+    content: {
+      parts: [{ text: text.replace(/\s+/g, " ").trim() }],
+    },
+    outputDimensionality: 768,
+  }));
+
+  const res = await fetch(`${GEMINI_BATCH_ENDPOINT}?key=${apiKey}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ requests }),
   });
 
-  const vectors = output.tolist() as number[][];
-
-  if (!Array.isArray(vectors) || vectors[0]?.length !== 768) {
+  if (!res.ok) {
+    const errText = await res.text();
     throw new Error(
-      `Expected 768-dim vectors from ${MODEL_ID}, received ${vectors?.[0]?.length ?? "invalid"}`
+      `Gemini embedding error (${res.status}): ${errText.slice(0, 150)}`
+    );
+  }
+
+  const data = (await res.json()) as {
+    embeddings?: { values: number[] }[];
+  };
+
+  const vectors = data.embeddings?.map((item) => item.values) ?? [];
+
+  if (vectors.length !== texts.length || vectors[0]?.length !== 768) {
+    throw new Error(
+      `Expected ${texts.length} vectors of 768 dims, received ${vectors.length} vectors of ${vectors[0]?.length ?? 0} dims`
     );
   }
 

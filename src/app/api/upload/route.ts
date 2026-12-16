@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PDFParse } from "pdf-parse";
+import { extractText, getDocumentProxy } from "unpdf";
 import { pool } from "@/lib/db";
 import { chunkPages, PageText } from "@/lib/chunker";
 import { generateEmbeddings } from "@/lib/embeddings";
 
-const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+export const maxDuration = 60;
+
+const MAX_FILE_SIZE_BYTES = 4.5 * 1024 * 1024; // 4.5 MB Vercel limit
 const EMBED_BATCH_SIZE = 16;
 
 export async function POST(req: NextRequest) {
@@ -23,17 +25,19 @@ export async function POST(req: NextRequest) {
     }
 
     if (file.size > MAX_FILE_SIZE_BYTES) {
-      return NextResponse.json({ error: "File exceeds 10 MB limit" }, { status: 400 });
+      return NextResponse.json(
+        { error: "File exceeds Vercel's 4.5 MB limit" },
+        { status: 400 }
+      );
     }
 
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const parser = new PDFParse({ data: buffer });
-    const textResult = await parser.getText();
-    await parser.destroy();
+    const uint8Array = new Uint8Array(await file.arrayBuffer());
+    const pdf = await getDocumentProxy(uint8Array);
+    const { totalPages, text } = await extractText(pdf, { mergePages: false });
 
-    const extractedPages: PageText[] = textResult.pages.map((p) => ({
-      pageNumber: p.num,
-      text: p.text.replace(/\s+/g, " ").trim(),
+    const extractedPages: PageText[] = (text as string[]).map((pageStr, idx) => ({
+      pageNumber: idx + 1,
+      text: pageStr.replace(/\s+/g, " ").trim(),
     }));
 
     const chunks = chunkPages(extractedPages, 500, 100);
@@ -44,7 +48,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Generate 768-dim embeddings in batches
     const allEmbeddings: number[][] = [];
     for (let i = 0; i < chunks.length; i += EMBED_BATCH_SIZE) {
       const batchTexts = chunks.slice(i, i + EMBED_BATCH_SIZE).map((c) => c.content);
@@ -52,14 +55,13 @@ export async function POST(req: NextRequest) {
       allEmbeddings.push(...batchVectors);
     }
 
-    // Store document + chunks atomically
     await client.query("BEGIN");
 
     const docInsert = await client.query<{ id: string }>(
       `INSERT INTO documents (title, file_size_bytes, page_count)
        VALUES ($1, $2, $3)
        RETURNING id`,
-      [file.name, file.size, textResult.total || extractedPages.length]
+      [file.name, file.size, totalPages || extractedPages.length]
     );
     const documentId = docInsert.rows[0].id;
 
@@ -80,7 +82,7 @@ export async function POST(req: NextRequest) {
       ok: true,
       documentId,
       title: file.name,
-      pageCount: textResult.total || extractedPages.length,
+      pageCount: totalPages || extractedPages.length,
       chunksIndexed: chunks.length,
     });
   } catch (error) {

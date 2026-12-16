@@ -35,7 +35,23 @@ export function PdfDropzone({ onUploadSuccess }: PdfDropzoneProps) {
         body: formData,
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: {
+        error?: string;
+        pageCount?: number;
+        chunksIndexed?: number;
+      };
+
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error(
+          res.status === 413
+            ? "PDF exceeds Vercel's 4.5 MB upload limit. Try a smaller file."
+            : `Server error (${res.status}): ${rawText.slice(0, 120)}`
+        );
+      }
+
       if (!res.ok) {
         throw new Error(data.error || "Upload failed");
       }
@@ -102,7 +118,7 @@ export function PdfDropzone({ onUploadSuccess }: PdfDropzoneProps) {
               {uploading ? "Indexing document..." : "Upload PDF"}
             </p>
             <p className="mt-0.5 text-[11px] text-[#2E6B34] dark:text-[#A5D6A7]">
-              {uploading ? "Generating 768d vectors" : "Drop file or browse · 10 MB max"}
+              {uploading ? "Generating 768d vectors" : "Drop file or browse · 4.5 MB max"}
             </p>
           </div>
         </div>
