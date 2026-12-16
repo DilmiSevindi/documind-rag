@@ -1,4 +1,6 @@
-import { pipeline, FeatureExtractionPipeline } from "@huggingface/transformers";
+import { pipeline, env, FeatureExtractionPipeline } from "@huggingface/transformers";
+
+env.cacheDir = "/tmp/transformers-cache";
 
 const MODEL_ID = "Xenova/bge-base-en-v1.5";
 
