@@ -2,6 +2,12 @@
 
 <div align="center">
 
+<img
+    src="./public/documing.gif"
+    width="100%"
+    alt="DocuMind RAG Animated Banner"
+  />
+
 ### Your Documents. Your Knowledge. AI-Powered Answers.
 
 A full-stack Retrieval-Augmented Generation (RAG) application that transforms PDF documents into an intelligent knowledge base, allowing users to ask questions and receive context-aware answers with verifiable page citations.
